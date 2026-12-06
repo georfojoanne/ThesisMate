@@ -1,98 +1,19 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { Text, View, StyleSheet } from 'react-native';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Brand } from '@/constants/theme';
+import { tasks } from '@/constants/thesismate-data';
+import { Card, Header, ProgressBar, Screen, SectionTitle, StatCard, StatusPill, useAppColors } from '@/components/thesismate/ui';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+export default function DashboardScreen() {
+  const colors = useAppColors();
+  return <Screen><Header title="Good morning, Avery" subtitle="Here’s what’s happening with your thesis today." action={<View style={localStyles.bell}><Ionicons name="notifications-outline" size={20} color={colors.text} /></View>} />
+    <Card style={localStyles.overview}><View style={localStyles.overviewTop}><View><Text style={[localStyles.kicker, { color: Brand.primary }]}>CURRENT PROJECT</Text><Text style={[localStyles.projectTitle, { color: colors.text }]}>Smart Campus Companion</Text><Text style={[localStyles.projectMeta, { color: colors.textSecondary }]}>Capstone thesis · Due Apr 18, 2027</Text></View><View style={localStyles.percent}><Text style={[localStyles.percentText, { color: Brand.primary }]}>58%</Text><Text style={[localStyles.percentLabel, { color: colors.textSecondary }]}>complete</Text></View></View><ProgressBar progress={0.58} /><View style={localStyles.overviewBottom}><Text style={[localStyles.muted, { color: colors.textSecondary }]}>Overall progress</Text><Text style={[localStyles.muted, { color: colors.textSecondary }]}>12 of 21 tasks</Text></View></Card>
+    <View style={localStyles.stats}><StatCard icon="checkmark-circle-outline" value="12" label="Tasks done" accent={Brand.mint} /><StatCard icon="people-outline" value="4" label="Members" accent={Brand.secondary} /><StatCard icon="wallet-outline" value="₱2.4k" label="Balance" accent={Brand.amber} /></View>
+    <SectionTitle title="Upcoming tasks" action="View all" />
+    {tasks.slice(0, 3).map((task) => <Card key={task.title} style={localStyles.taskCard}><View style={[localStyles.taskDot, { backgroundColor: task.color }]} /><View style={localStyles.taskCopy}><Text style={[localStyles.taskTitle, { color: colors.text }]}>{task.title}</Text><Text style={[localStyles.taskMeta, { color: colors.textSecondary }]}>{task.stage} · {task.due}</Text></View><StatusPill label={task.status} tone={task.status === 'In progress' ? 'primary' : task.status === 'Done' ? 'success' : 'neutral'} /></Card>)}
+    <SectionTitle title="Project health" /><Card><View style={localStyles.healthRow}><Ionicons name="sparkles-outline" size={20} color={Brand.mint} /><Text style={[localStyles.healthText, { color: colors.text }]}>You’re on track for this week</Text></View><Text style={[localStyles.healthSub, { color: colors.textSecondary }]}>3 tasks are due before your next adviser check-in.</Text></Card>
+  </Screen>;
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});
+const localStyles = StyleSheet.create({ bell: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#17213A', shadowOpacity: 0.08, shadowRadius: 8, elevation: 2 }, overview: { backgroundColor: Brand.softPrimary, borderColor: '#DDE1FF' }, overviewTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 }, kicker: { fontSize: 10, fontWeight: '800', letterSpacing: 1 }, projectTitle: { fontSize: 19, fontWeight: '800', marginTop: 7 }, projectMeta: { fontSize: 12, marginTop: 5 }, percent: { alignItems: 'flex-end' }, percentText: { fontSize: 29, fontWeight: '900' }, percentLabel: { fontSize: 11 }, overviewBottom: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 9 }, muted: { fontSize: 11 }, stats: { flexDirection: 'row', gap: 9, marginTop: 12 }, taskCard: { flexDirection: 'row', alignItems: 'center', marginBottom: 9, paddingVertical: 14 }, taskDot: { width: 8, height: 8, borderRadius: 8, marginRight: 12 }, taskCopy: { flex: 1 }, taskTitle: { fontSize: 14, fontWeight: '700' }, taskMeta: { fontSize: 12, marginTop: 4 }, healthRow: { flexDirection: 'row', alignItems: 'center', gap: 9 }, healthText: { fontSize: 14, fontWeight: '700' }, healthSub: { fontSize: 13, lineHeight: 19, marginTop: 8, marginLeft: 29 } });

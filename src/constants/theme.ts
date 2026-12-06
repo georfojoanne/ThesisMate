@@ -9,19 +9,32 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#17213A',
+    background: '#F7F8FC',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#E9ECFF',
+    textSecondary: '#6F7892',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F7F8FC',
+    background: '#111522',
+    backgroundElement: '#1B2132',
+    backgroundSelected: '#2E3868',
+    textSecondary: '#A8B0C7',
   },
+} as const;
+
+export const Brand = {
+  primary: '#5865E8',
+  secondary: '#8A7CF8',
+  mint: '#49BFA4',
+  amber: '#F3AE4B',
+  coral: '#EF7A72',
+  border: '#E7EAF2',
+  softPrimary: '#EEF0FF',
+  softMint: '#E8F8F4',
+  softAmber: '#FFF5E5',
+  softCoral: '#FFF0EF',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

@@ -21,11 +21,23 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="home" href="/" asChild>
-            <TabButton>Home</TabButton>
+          <TabTrigger name="index" href="/" asChild>
+            <TabButton>Dashboard</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explore</TabButton>
+          <TabTrigger name="stages" href="/stages" asChild>
+            <TabButton>Stages</TabButton>
+          </TabTrigger>
+          <TabTrigger name="tasks" href="/tasks" asChild>
+            <TabButton>Tasks</TabButton>
+          </TabTrigger>
+          <TabTrigger name="materials" href="/materials" asChild>
+            <TabButton>Materials</TabButton>
+          </TabTrigger>
+          <TabTrigger name="finances" href="/finances" asChild>
+            <TabButton>Finances</TabButton>
+          </TabTrigger>
+          <TabTrigger name="members" href="/members" asChild>
+            <TabButton>Members</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -35,7 +47,7 @@ export default function AppTabs() {
 
 export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
   return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
+    <Pressable {...(props as any)} style={({ pressed }) => pressed && styles.pressed}>
       <ThemedView
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
         style={styles.tabButtonView}>
