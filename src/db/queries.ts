@@ -13,6 +13,15 @@ import type {
   TaskStatus,
 } from '@/db/types';
 
+export type TaskMutationInput = {
+  title: string;
+  priority: TaskPriority;
+  dueDate: string | null;
+  stageId: number | null;
+  assignedMemberId: number | null;
+  status: TaskStatus;
+};
+
 export type StageWithProgress = StageRow & {
   total_tasks: number;
   completed_tasks: number;
@@ -168,6 +177,78 @@ export async function updateTaskStatus(db: SQLiteDatabase, taskId: number, statu
   );
 }
 
+function normalizeTaskInput(input: TaskMutationInput) {
+  const title = input.title.trim();
+  if (!title) {
+    throw new Error('Task title is required.');
+  }
+  if (!['low', 'medium', 'high'].includes(input.priority)) {
+    throw new Error('Choose a valid task priority.');
+  }
+  if (!['todo', 'in_progress', 'done'].includes(input.status)) {
+    throw new Error('Choose a valid task status.');
+  }
+
+  const dueDate = input.dueDate?.trim() ?? '';
+  if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    throw new Error('Due date must use YYYY-MM-DD format.');
+  }
+  if (dueDate) {
+    const parsed = new Date(`${dueDate}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dueDate) {
+      throw new Error('Enter a valid calendar date.');
+    }
+  }
+
+  return { ...input, title, dueDate: dueDate || null };
+}
+
+export async function createTask(db: SQLiteDatabase, input: TaskMutationInput) {
+  const task = normalizeTaskInput(input);
+  const result = await db.runAsync(
+    `INSERT INTO tasks (
+      project_id, stage_id, assigned_member_id, title, due_date, status, priority
+    ) VALUES (1, ?, ?, ?, ?, ?, ?)`,
+    task.stageId,
+    task.assignedMemberId,
+    task.title,
+    task.dueDate,
+    task.status,
+    task.priority,
+  );
+  return result.lastInsertRowId;
+}
+
+export async function updateTask(db: SQLiteDatabase, taskId: number, input: TaskMutationInput) {
+  const task = normalizeTaskInput(input);
+  const result = await db.runAsync(
+    `UPDATE tasks
+     SET stage_id = ?, assigned_member_id = ?, title = ?, due_date = ?, status = ?,
+         priority = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND project_id = 1`,
+    task.stageId,
+    task.assignedMemberId,
+    task.title,
+    task.dueDate,
+    task.status,
+    task.priority,
+    taskId,
+  );
+  if (result.changes === 0) {
+    throw new Error('The task could not be found or updated.');
+  }
+}
+
+export async function deleteTask(db: SQLiteDatabase, taskId: number) {
+  const result = await db.runAsync(
+    'DELETE FROM tasks WHERE id = ? AND project_id = 1',
+    taskId,
+  );
+  if (result.changes === 0) {
+    throw new Error('The task could not be found or deleted.');
+  }
+}
+
 export async function updateMaterialPurchased(
   db: SQLiteDatabase,
   materialId: number,
@@ -178,22 +259,6 @@ export async function updateMaterialPurchased(
      WHERE id = ? AND project_id = 1`,
     purchased ? 1 : 0,
     materialId,
-  );
-}
-
-export async function addQuickTask(db: SQLiteDatabase) {
-  const firstStage = await db.getFirstAsync<{ id: number }>(
-    'SELECT id FROM stages WHERE project_id = 1 ORDER BY sort_order ASC LIMIT 1',
-  );
-  const firstMember = await db.getFirstAsync<{ id: number }>(
-    'SELECT id FROM members WHERE project_id = 1 ORDER BY id ASC LIMIT 1',
-  );
-  await db.runAsync(
-    `INSERT INTO tasks (project_id, stage_id, assigned_member_id, title, status, priority)
-     VALUES (1, ?, ?, ?, 'todo', 'medium')`,
-    firstStage?.id ?? null,
-    firstMember?.id ?? null,
-    'New thesis task',
   );
 }
 

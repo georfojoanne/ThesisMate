@@ -4,7 +4,8 @@ import { useDatabase, useDatabaseSync } from '@/components/thesismate/database-p
 import {
   addQuickMaterial,
   addQuickMember,
-  addQuickTask,
+  createTask,
+  deleteTask,
   getMaterials,
   getFinancialSummary,
   getMembers,
@@ -13,10 +14,11 @@ import {
   getStagesWithProgress,
   getTasks,
   updateMaterialPurchased,
+  updateTask,
   updateTaskStatus,
 } from '@/db/queries';
 import type { MaterialRow, MemberRow, ProjectRow, TaskStatus } from '@/db/types';
-import type { FinancialSummary, StageWithProgress, TaskWithRelations } from '@/db/queries';
+import type { FinancialSummary, StageWithProgress, TaskMutationInput, TaskWithRelations } from '@/db/queries';
 
 type ProjectData = {
   project: ProjectRow | null;
@@ -107,8 +109,18 @@ export function useProjectData() {
     [db, notifyDataChanged],
   );
 
-  const createQuickTask = useCallback(async () => {
-    await addQuickTask(db);
+  const createProjectTask = useCallback(async (input: TaskMutationInput) => {
+    await createTask(db, input);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
+  const updateProjectTask = useCallback(async (taskId: number, input: TaskMutationInput) => {
+    await updateTask(db, taskId, input);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
+  const deleteProjectTask = useCallback(async (taskId: number) => {
+    await deleteTask(db, taskId);
     notifyDataChanged();
   }, [db, notifyDataChanged]);
 
@@ -129,7 +141,9 @@ export function useProjectData() {
     refresh,
     setTaskStatus,
     setMaterialPurchased,
-    createQuickTask,
+    createProjectTask,
+    updateProjectTask,
+    deleteProjectTask,
     createQuickMaterial,
     createQuickMember,
   };
