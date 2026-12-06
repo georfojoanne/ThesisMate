@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useColorScheme } from "react-native";
 
 import AppTabs from "@/components/app-tabs";
+import { DatabaseProvider } from "@/components/thesismate/database-provider";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -16,7 +17,9 @@ export default function TabLayout() {
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <AppTabs />
+      <DatabaseProvider>
+        <AppTabs />
+      </DatabaseProvider>
     </ThemeProvider>
   );
 }
