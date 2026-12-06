@@ -29,6 +29,21 @@ export type MaterialMutationInput = {
   unitCostCents: number;
 };
 
+export type ContributionMutationInput = {
+  memberId: number | null;
+  amountCents: number;
+  contributedAt: string;
+  note: string | null;
+};
+
+export type ExpenseMutationInput = {
+  description: string;
+  amountCents: number;
+  spentAt: string;
+  materialId: number | null;
+  note: string | null;
+};
+
 export const MATERIAL_UNITS = [
   'Piece',
   'Ream',
@@ -197,6 +212,118 @@ export async function getFinancialSummary(db: SQLiteDatabase): Promise<Financial
     expense_total_cents: expenseTotal,
     balance_cents: contributionTotal - expenseTotal,
   };
+}
+
+function validateDate(value: string, label: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`${label} must use YYYY-MM-DD format.`);
+  }
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new Error(`Enter a valid ${label.toLowerCase()}.`);
+  }
+}
+
+function normalizeContributionInput(input: ContributionMutationInput) {
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new Error('Contribution amount must be greater than zero.');
+  }
+  const contributedAt = input.contributedAt.trim();
+  validateDate(contributedAt, 'Contribution date');
+  return { ...input, contributedAt, note: input.note?.trim() || null };
+}
+
+function normalizeExpenseInput(input: ExpenseMutationInput) {
+  const description = input.description.trim();
+  if (!description) throw new Error('Expense description is required.');
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new Error('Expense amount must be greater than zero.');
+  }
+  const spentAt = input.spentAt.trim();
+  validateDate(spentAt, 'Expense date');
+  return { ...input, description, spentAt, note: input.note?.trim() || null };
+}
+
+export async function createContribution(db: SQLiteDatabase, input: ContributionMutationInput) {
+  const contribution = normalizeContributionInput(input);
+  const result = await db.runAsync(
+    `INSERT INTO contributions (project_id, member_id, amount_cents, contributed_at, note)
+     SELECT 1, ?, ?, ?, ?
+     WHERE ? IS NULL OR EXISTS (SELECT 1 FROM members WHERE id = ? AND project_id = 1)`,
+    contribution.memberId,
+    contribution.amountCents,
+    contribution.contributedAt,
+    contribution.note,
+    contribution.memberId,
+    contribution.memberId,
+  );
+  if (result.changes === 0) throw new Error('Choose a member from this project.');
+  return result.lastInsertRowId;
+}
+
+export async function updateContribution(db: SQLiteDatabase, contributionId: number, input: ContributionMutationInput) {
+  const contribution = normalizeContributionInput(input);
+  const result = await db.runAsync(
+    `UPDATE contributions
+     SET member_id = ?, amount_cents = ?, contributed_at = ?, note = ?
+     WHERE id = ? AND project_id = 1
+       AND (? IS NULL OR EXISTS (SELECT 1 FROM members WHERE id = ? AND project_id = 1))`,
+    contribution.memberId,
+    contribution.amountCents,
+    contribution.contributedAt,
+    contribution.note,
+    contributionId,
+    contribution.memberId,
+    contribution.memberId,
+  );
+  if (result.changes === 0) throw new Error('The contribution could not be found or updated.');
+}
+
+export async function deleteContribution(db: SQLiteDatabase, contributionId: number) {
+  const result = await db.runAsync('DELETE FROM contributions WHERE id = ? AND project_id = 1', contributionId);
+  if (result.changes === 0) throw new Error('The contribution could not be found or deleted.');
+}
+
+export async function createExpense(db: SQLiteDatabase, input: ExpenseMutationInput) {
+  const expense = normalizeExpenseInput(input);
+  const result = await db.runAsync(
+    `INSERT INTO expenses (project_id, material_id, description, amount_cents, spent_at, note)
+     SELECT 1, ?, ?, ?, ?, ?
+     WHERE ? IS NULL OR EXISTS (SELECT 1 FROM materials WHERE id = ? AND project_id = 1)`,
+    expense.materialId,
+    expense.description,
+    expense.amountCents,
+    expense.spentAt,
+    expense.note,
+    expense.materialId,
+    expense.materialId,
+  );
+  if (result.changes === 0) throw new Error('Choose a material from this project.');
+  return result.lastInsertRowId;
+}
+
+export async function updateExpense(db: SQLiteDatabase, expenseId: number, input: ExpenseMutationInput) {
+  const expense = normalizeExpenseInput(input);
+  const result = await db.runAsync(
+    `UPDATE expenses
+     SET material_id = ?, description = ?, amount_cents = ?, spent_at = ?, note = ?
+     WHERE id = ? AND project_id = 1
+       AND (? IS NULL OR EXISTS (SELECT 1 FROM materials WHERE id = ? AND project_id = 1))`,
+    expense.materialId,
+    expense.description,
+    expense.amountCents,
+    expense.spentAt,
+    expense.note,
+    expenseId,
+    expense.materialId,
+    expense.materialId,
+  );
+  if (result.changes === 0) throw new Error('The expense could not be found or updated.');
+}
+
+export async function deleteExpense(db: SQLiteDatabase, expenseId: number) {
+  const result = await db.runAsync('DELETE FROM expenses WHERE id = ? AND project_id = 1', expenseId);
+  if (result.changes === 0) throw new Error('The expense could not be found or deleted.');
 }
 
 export async function updateTaskStatus(db: SQLiteDatabase, taskId: number, status: TaskStatus) {
