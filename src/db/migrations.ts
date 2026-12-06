@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 const REQUIRED_TABLES = [
   'app_meta',
@@ -15,7 +15,7 @@ const REQUIRED_TABLES = [
 
 export async function migrateDatabase(db: SQLiteDatabase) {
   const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  const currentVersion = versionRow?.user_version ?? 0;
+  let currentVersion = versionRow?.user_version ?? 0;
 
   if (currentVersion > CURRENT_SCHEMA_VERSION) {
     throw new Error(
@@ -193,6 +193,55 @@ export async function migrateDatabase(db: SQLiteDatabase) {
         PRAGMA user_version = 1;
       `);
     });
+    currentVersion = 1;
+  }
+
+  if (currentVersion < 2) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE materials ADD COLUMN quantity_value REAL NOT NULL DEFAULT 1
+          CHECK (quantity_value > 0);
+        ALTER TABLE materials ADD COLUMN unit_cost_cents INTEGER NOT NULL DEFAULT 0
+          CHECK (unit_cost_cents >= 0);
+
+        UPDATE materials
+        SET unit_cost_cents = estimated_cost_cents
+        WHERE unit_cost_cents = 0 AND estimated_cost_cents > 0;
+      `);
+
+      const legacyMaterials = await db.getAllAsync<{
+        id: number;
+        quantity: string;
+        estimated_cost_cents: number;
+      }>('SELECT id, quantity, estimated_cost_cents FROM materials');
+
+      for (const material of legacyMaterials) {
+        const parsedQuantity = Number.parseFloat(material.quantity);
+        const quantityValue = Number.isFinite(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : 1;
+        const unitCostCents = Math.round(material.estimated_cost_cents / quantityValue);
+        await db.runAsync(
+          `UPDATE materials
+           SET quantity_value = ?, unit_cost_cents = ?
+           WHERE id = ?`,
+          quantityValue,
+          unitCostCents,
+          material.id,
+        );
+      }
+
+      await db.execAsync('PRAGMA user_version = 2;');
+    });
+    currentVersion = 2;
+  }
+
+  if (currentVersion < 3) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE materials ADD COLUMN unit TEXT NOT NULL DEFAULT 'Piece';
+        PRAGMA user_version = 3;
+      `);
+    });
+    currentVersion = 3;
   }
 
   const tableRows = await db.getAllAsync<{ name: string }>(

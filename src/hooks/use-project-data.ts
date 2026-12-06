@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase, useDatabaseSync } from '@/components/thesismate/database-provider';
 import {
-  addQuickMaterial,
   addQuickMember,
   createTask,
+  createMaterial,
+  deleteMaterial,
   deleteTask,
   getMaterials,
   getFinancialSummary,
@@ -14,11 +15,12 @@ import {
   getStagesWithProgress,
   getTasks,
   updateMaterialPurchased,
+  updateMaterial,
   updateTask,
   updateTaskStatus,
 } from '@/db/queries';
 import type { MaterialRow, MemberRow, ProjectRow, TaskStatus } from '@/db/types';
-import type { FinancialSummary, StageWithProgress, TaskMutationInput, TaskWithRelations } from '@/db/queries';
+import type { FinancialSummary, MaterialMutationInput, StageWithProgress, TaskMutationInput, TaskWithRelations } from '@/db/queries';
 
 type ProjectData = {
   project: ProjectRow | null;
@@ -109,6 +111,21 @@ export function useProjectData() {
     [db, notifyDataChanged],
   );
 
+  const createProjectMaterial = useCallback(async (input: MaterialMutationInput) => {
+    await createMaterial(db, input);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
+  const updateProjectMaterial = useCallback(async (materialId: number, input: MaterialMutationInput) => {
+    await updateMaterial(db, materialId, input);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
+  const deleteProjectMaterial = useCallback(async (materialId: number) => {
+    await deleteMaterial(db, materialId);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
   const createProjectTask = useCallback(async (input: TaskMutationInput) => {
     await createTask(db, input);
     notifyDataChanged();
@@ -121,11 +138,6 @@ export function useProjectData() {
 
   const deleteProjectTask = useCallback(async (taskId: number) => {
     await deleteTask(db, taskId);
-    notifyDataChanged();
-  }, [db, notifyDataChanged]);
-
-  const createQuickMaterial = useCallback(async () => {
-    await addQuickMaterial(db);
     notifyDataChanged();
   }, [db, notifyDataChanged]);
 
@@ -144,7 +156,9 @@ export function useProjectData() {
     createProjectTask,
     updateProjectTask,
     deleteProjectTask,
-    createQuickMaterial,
+    createProjectMaterial,
+    updateProjectMaterial,
+    deleteProjectMaterial,
     createQuickMember,
   };
 }

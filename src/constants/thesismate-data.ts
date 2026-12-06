@@ -16,10 +16,10 @@ export const tasks = [
 ];
 
 export const materials = [
-  { name: 'A4 bond paper', quantity: '2 reams', cost: 340, purchased: true },
-  { name: 'USB flash drive', quantity: '2 pcs', cost: 780, purchased: false },
-  { name: 'Poster board', quantity: '3 pcs', cost: 225, purchased: false },
-  { name: 'Printing credits', quantity: '120 pages', cost: 600, purchased: true },
+  { name: 'A4 bond paper', quantity: '2 reams', unit: 'Ream', cost: 340, purchased: true },
+  { name: 'USB flash drive', quantity: '2 pcs', unit: 'Piece', cost: 780, purchased: false },
+  { name: 'Poster board', quantity: '3 pcs', unit: 'Piece', cost: 225, purchased: false },
+  { name: 'Printing credits', quantity: '120 pages', unit: 'Page', cost: 600, purchased: true },
 ];
 
 export const members = [

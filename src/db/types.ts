@@ -52,6 +52,9 @@ export type MaterialRow = {
   project_id: number;
   name: string;
   quantity: string;
+  quantity_value: number;
+  unit: string;
+  unit_cost_cents: number;
   estimated_cost_cents: number;
   purchased: number;
   created_at: string;

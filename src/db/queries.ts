@@ -22,6 +22,31 @@ export type TaskMutationInput = {
   status: TaskStatus;
 };
 
+export type MaterialMutationInput = {
+  name: string;
+  quantityValue: number;
+  unit: string;
+  unitCostCents: number;
+};
+
+export const MATERIAL_UNITS = [
+  'Piece',
+  'Ream',
+  'Pack',
+  'Box',
+  'Set',
+  'Roll',
+  'Bottle',
+  'Meter',
+  'Kilometer',
+  'Gram',
+  'Kilogram',
+  'Milliliter',
+  'Liter',
+  'Page',
+  'Other',
+] as const;
+
 export type StageWithProgress = StageRow & {
   total_tasks: number;
   completed_tasks: number;
@@ -131,7 +156,13 @@ export async function getTasks(db: SQLiteDatabase) {
 
 export async function getMaterials(db: SQLiteDatabase) {
   return db.getAllAsync<MaterialRow>(
-    'SELECT * FROM materials WHERE project_id = 1 ORDER BY id ASC',
+    `SELECT
+       id, project_id, name, quantity, quantity_value, unit, unit_cost_cents,
+       CAST(ROUND(quantity_value * unit_cost_cents) AS INTEGER) AS estimated_cost_cents,
+       purchased, created_at, updated_at
+     FROM materials
+     WHERE project_id = 1
+     ORDER BY id ASC`,
   );
 }
 
@@ -262,14 +293,80 @@ export async function updateMaterialPurchased(
   );
 }
 
-export async function addQuickMaterial(db: SQLiteDatabase) {
-  await db.runAsync(
-    `INSERT INTO materials (project_id, name, quantity, estimated_cost_cents, purchased)
-     VALUES (1, ?, ?, ?, 0)`,
-    'New project material',
-    '1 item',
-    0,
+function normalizeMaterialInput(input: MaterialMutationInput) {
+  const name = input.name.trim();
+  if (!name) {
+    throw new Error('Material name is required.');
+  }
+  if (!Number.isFinite(input.quantityValue) || input.quantityValue <= 0) {
+    throw new Error('Quantity must be greater than zero.');
+  }
+  const unit = input.unit.trim();
+  if (!unit) {
+    throw new Error('Unit of measurement is required.');
+  }
+  if (!Number.isInteger(input.unitCostCents) || input.unitCostCents < 0) {
+    throw new Error('Unit cost must be zero or greater.');
+  }
+
+  return {
+    name,
+    quantityValue: input.quantityValue,
+    unit,
+    unitCostCents: input.unitCostCents,
+    estimatedCostCents: Math.round(input.quantityValue * input.unitCostCents),
+  };
+}
+
+export async function createMaterial(db: SQLiteDatabase, input: MaterialMutationInput) {
+  const material = normalizeMaterialInput(input);
+  const result = await db.runAsync(
+    `INSERT INTO materials (
+      project_id, name, quantity, quantity_value, unit, unit_cost_cents,
+      estimated_cost_cents, purchased
+    ) VALUES (1, ?, ?, ?, ?, ?, ?, 0)`,
+    material.name,
+    String(material.quantityValue),
+    material.quantityValue,
+    material.unit,
+    material.unitCostCents,
+    material.estimatedCostCents,
   );
+  return result.lastInsertRowId;
+}
+
+export async function updateMaterial(
+  db: SQLiteDatabase,
+  materialId: number,
+  input: MaterialMutationInput,
+) {
+  const material = normalizeMaterialInput(input);
+  const result = await db.runAsync(
+    `UPDATE materials
+     SET name = ?, quantity = ?, quantity_value = ?, unit = ?, unit_cost_cents = ?,
+         estimated_cost_cents = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND project_id = 1`,
+    material.name,
+    String(material.quantityValue),
+    material.quantityValue,
+    material.unit,
+    material.unitCostCents,
+    material.estimatedCostCents,
+    materialId,
+  );
+  if (result.changes === 0) {
+    throw new Error('The material could not be found or updated.');
+  }
+}
+
+export async function deleteMaterial(db: SQLiteDatabase, materialId: number) {
+  const result = await db.runAsync(
+    'DELETE FROM materials WHERE id = ? AND project_id = 1',
+    materialId,
+  );
+  if (result.changes === 0) {
+    throw new Error('The material could not be found or deleted.');
+  }
 }
 
 export async function addQuickMember(db: SQLiteDatabase) {

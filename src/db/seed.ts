@@ -109,13 +109,21 @@ export async function seedInitialData(db: SQLiteDatabase) {
 
     const materialIds = new Map<string, number>();
     for (const material of materials) {
+      const quantityValue = Number.parseFloat(material.quantity) || 1;
+      const estimatedCostCents = Math.round(material.cost * 100);
+      const unitCostCents = Math.round(estimatedCostCents / quantityValue);
       const result = await db.runAsync(
-        `INSERT INTO materials (project_id, name, quantity, estimated_cost_cents, purchased)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO materials (
+          project_id, name, quantity, quantity_value, unit, unit_cost_cents,
+          estimated_cost_cents, purchased
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         projectId,
         material.name,
         material.quantity,
-        Math.round(material.cost * 100),
+        quantityValue,
+        material.unit,
+        unitCostCents,
+        estimatedCostCents,
         material.purchased ? 1 : 0,
       );
       materialIds.set(material.name, result.lastInsertRowId);
