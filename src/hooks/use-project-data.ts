@@ -7,8 +7,10 @@ import {
   createMaterial,
   createContribution,
   createExpense,
+  createMember,
   deleteContribution,
   deleteExpense,
+  deleteMember,
   deleteMaterial,
   deleteTask,
   getMaterials,
@@ -22,11 +24,12 @@ import {
   updateMaterial,
   updateContribution,
   updateExpense,
+  updateMember,
   updateTask,
   updateTaskStatus,
 } from '@/db/queries';
 import type { MaterialRow, MemberRow, ProjectRow, TaskStatus } from '@/db/types';
-import type { ContributionMutationInput, ExpenseMutationInput, FinancialSummary, MaterialMutationInput, StageWithProgress, TaskMutationInput, TaskWithRelations } from '@/db/queries';
+import type { ContributionMutationInput, ExpenseMutationInput, FinancialSummary, MaterialMutationInput, MemberMutationInput, StageWithProgress, TaskMutationInput, TaskWithRelations } from '@/db/queries';
 
 type ProjectData = {
   project: ProjectRow | null;
@@ -162,6 +165,21 @@ export function useProjectData() {
     notifyDataChanged();
   }, [db, notifyDataChanged]);
 
+  const createProjectMember = useCallback(async (input: MemberMutationInput) => {
+    await createMember(db, input);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
+  const updateProjectMember = useCallback(async (id: number, input: MemberMutationInput) => {
+    await updateMember(db, id, input);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
+  const deleteProjectMember = useCallback(async (id: number) => {
+    await deleteMember(db, id);
+    notifyDataChanged();
+  }, [db, notifyDataChanged]);
+
   const createProjectTask = useCallback(async (input: TaskMutationInput) => {
     await createTask(db, input);
     notifyDataChanged();
@@ -201,6 +219,9 @@ export function useProjectData() {
     createProjectExpense,
     updateProjectExpense,
     deleteProjectExpense,
+    createProjectMember,
+    updateProjectMember,
+    deleteProjectMember,
     createQuickMember,
   };
 }

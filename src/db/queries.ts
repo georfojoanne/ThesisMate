@@ -44,6 +44,13 @@ export type ExpenseMutationInput = {
   note: string | null;
 };
 
+export type MemberMutationInput = {
+  name: string;
+  role: string;
+  responsibility: string;
+  color: string;
+};
+
 export const MATERIAL_UNITS = [
   'Piece',
   'Ream',
@@ -494,6 +501,57 @@ export async function deleteMaterial(db: SQLiteDatabase, materialId: number) {
   if (result.changes === 0) {
     throw new Error('The material could not be found or deleted.');
   }
+}
+
+export function getMemberInitials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+}
+
+function normalizeMemberInput(input: MemberMutationInput) {
+  const name = input.name.trim();
+  if (!name) throw new Error('Member name is required.');
+  const role = input.role.trim() || 'Member';
+  const responsibility = input.responsibility.trim() || 'Shared project responsibility';
+  if (!/^#[0-9A-Fa-f]{6}$/.test(input.color)) throw new Error('Choose a valid member color.');
+  return { name, role, responsibility, color: input.color, initials: getMemberInitials(name) };
+}
+
+export async function createMember(db: SQLiteDatabase, input: MemberMutationInput) {
+  const member = normalizeMemberInput(input);
+  const result = await db.runAsync(
+    `INSERT INTO members (project_id, name, role, responsibility, initials, color)
+     VALUES (1, ?, ?, ?, ?, ?)`,
+    member.name,
+    member.role,
+    member.responsibility,
+    member.initials,
+    member.color,
+  );
+  return result.lastInsertRowId;
+}
+
+export async function updateMember(db: SQLiteDatabase, memberId: number, input: MemberMutationInput) {
+  const member = normalizeMemberInput(input);
+  const result = await db.runAsync(
+    `UPDATE members
+     SET name = ?, role = ?, responsibility = ?, initials = ?, color = ?
+     WHERE id = ? AND project_id = 1`,
+    member.name,
+    member.role,
+    member.responsibility,
+    member.initials,
+    member.color,
+    memberId,
+  );
+  if (result.changes === 0) throw new Error('The member could not be found or updated.');
+}
+
+export async function deleteMember(db: SQLiteDatabase, memberId: number) {
+  const result = await db.runAsync('DELETE FROM members WHERE id = ? AND project_id = 1', memberId);
+  if (result.changes === 0) throw new Error('The member could not be found or deleted.');
 }
 
 export async function addQuickMember(db: SQLiteDatabase) {

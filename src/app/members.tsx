@@ -1,66 +1,48 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Brand } from '@/constants/theme';
-import { Avatar, Card, DataState, Header, Screen, SectionTitle, useAppColors } from '@/components/thesismate/ui';
+import { getMemberInitials, type MemberMutationInput } from '@/db/queries';
+import { Avatar, Card, DataState, EmptyState, Header, Screen, SectionTitle, useAppColors } from '@/components/thesismate/ui';
 import { useProjectData } from '@/hooks/use-project-data';
+
+const memberColors = [Brand.primary, Brand.secondary, Brand.mint, Brand.amber, Brand.coral];
+type MemberForm = { name: string; role: string; responsibility: string };
+const emptyForm: MemberForm = { name: '', role: '', responsibility: '' };
 
 export default function MembersScreen() {
   const colors = useAppColors();
-  const { members, loading, error, refresh, createQuickMember } = useProjectData();
+  const [form, setForm] = useState<MemberForm>(emptyForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const { members, loading, error, refresh, createProjectMember, updateProjectMember, deleteProjectMember } = useProjectData();
 
-  return (
-    <Screen>
-      <Header
-        title="Members"
-        subtitle="Your team, roles, and shared responsibilities."
-        action={
-          <Pressable onPress={() => void createQuickMember()} style={localStyles.add}>
-            <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
-          </Pressable>
-        }
-      />
-      <DataState loading={loading} error={error} onRetry={() => void refresh()}>
-        <Card style={localStyles.team}>
-          <View style={localStyles.avatarStack}>
-            {members.slice(0, 4).map((member, index) => (
-              <View key={member.id} style={[localStyles.stackItem, { marginLeft: index ? -8 : 0, zIndex: members.length - index }]}>
-                <Avatar initials={member.initials} color={member.color} size={37} />
-              </View>
-            ))}
-          </View>
-          <View>
-            <Text style={[localStyles.teamTitle, { color: colors.text }]}>{members.length} active members</Text>
-            <Text style={[localStyles.teamSub, { color: colors.textSecondary }]}>Everyone has a role to play.</Text>
-          </View>
-        </Card>
-        <SectionTitle title="Team directory" action="Manage" />
-        {members.map((member) => (
-          <Card key={member.id} style={localStyles.member}>
-            <Avatar initials={member.initials} color={member.color} size={48} />
-            <View style={localStyles.copy}>
-              <Text style={[localStyles.name, { color: colors.text }]}>{member.name}</Text>
-              <Text style={[localStyles.role, { color: Brand.primary }]}>{member.role}</Text>
-              <Text style={[localStyles.responsibility, { color: colors.textSecondary }]}>{member.responsibility}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-          </Card>
-        ))}
-      </DataState>
-    </Screen>
-  );
+  const openCreate = () => { setEditingId(null); setForm(emptyForm); setFormError(null); setVisible(true); };
+  const openEdit = (id: number) => { const member = members.find((item) => item.id === id); if (!member) return; setEditingId(id); setForm({ name: member.name, role: member.role, responsibility: member.responsibility }); setFormError(null); setVisible(true); };
+  const closeForm = () => { if (!saving) { setVisible(false); setFormError(null); } };
+  const handleSave = async () => {
+    if (saving) return;
+    const name = form.name.trim();
+    if (!name) { setFormError('Member name is required.'); return; }
+    const input: MemberMutationInput = { name, role: form.role.trim(), responsibility: form.responsibility.trim(), color: editingId === null ? memberColors[members.length % memberColors.length] : members.find((item) => item.id === editingId)?.color ?? Brand.primary };
+    setSaving(true); setFormError(null);
+    try { if (editingId === null) { await createProjectMember(input); setFeedback('Member added.'); } else { await updateProjectMember(editingId, input); setFeedback('Member updated.'); } setVisible(false); }
+    catch (cause: unknown) { setFormError(cause instanceof Error ? cause.message : 'The member could not be saved.'); }
+    finally { setSaving(false); }
+  };
+  const promptDelete = () => { if (editingId === null || saving) return; Alert.alert('Delete member?', 'Assigned tasks will remain, but this member will be unassigned from them.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void confirmDelete(editingId) }]); };
+  const confirmDelete = async (id: number) => { setSaving(true); setFormError(null); try { await deleteProjectMember(id); setVisible(false); setFeedback('Member deleted.'); } catch (cause: unknown) { setFormError(cause instanceof Error ? cause.message : 'The member could not be deleted.'); } finally { setSaving(false); } };
+
+  return <Screen><Header title="Members" subtitle="Your team, roles, and shared responsibilities." action={<Pressable accessibilityLabel="Add member" accessibilityRole="button" disabled={saving} onPress={openCreate} style={[styles.add, saving && styles.disabled]}><Ionicons name="person-add-outline" size={20} color="#FFFFFF" /></Pressable>} /><DataState loading={loading} error={error} onRetry={() => void refresh()}>
+    {feedback && <Text style={styles.feedback}>{feedback}</Text>}<Card style={styles.team}><View style={styles.avatarStack}>{members.slice(0, 4).map((member, index) => <View key={member.id} style={[styles.stackItem, { marginLeft: index ? -8 : 0, zIndex: members.length - index }]}><Avatar initials={member.initials} color={member.color} size={37} /></View>)}</View><View><Text style={[styles.teamTitle, { color: colors.text }]}>{members.length} active members</Text><Text style={[styles.teamSub, { color: colors.textSecondary }]}>Everyone has a role to play.</Text></View></Card><SectionTitle title="Team directory" action="Manage" />
+    {members.length === 0 ? <EmptyState icon="people-outline" title="No members yet" message="Add your first project member to assign responsibilities." /> : members.map((member) => <Card key={member.id} style={styles.member}><Avatar initials={member.initials} color={member.color} size={48} /><Pressable accessibilityLabel={`Edit ${member.name}`} accessibilityRole="button" onPress={() => openEdit(member.id)} style={styles.copy}><Text style={[styles.name, { color: colors.text }]}>{member.name}</Text><Text style={[styles.role, { color: Brand.primary }]}>{member.role}</Text><Text style={[styles.responsibility, { color: colors.textSecondary }]}>{member.responsibility}</Text></Pressable><Pressable accessibilityLabel={`Edit ${member.name}`} accessibilityRole="button" onPress={() => openEdit(member.id)} style={styles.edit}><Ionicons name="create-outline" size={18} color={colors.textSecondary} /></Pressable></Card>)}
+  </DataState><MemberFormModal visible={visible} editing={editingId !== null} form={form} saving={saving} error={formError} onChange={setForm} onClose={closeForm} onSave={() => void handleSave()} onDelete={promptDelete} /></Screen>;
 }
 
-const localStyles = StyleSheet.create({
-  add: { width: 40, height: 40, borderRadius: 14, backgroundColor: Brand.primary, alignItems: 'center', justifyContent: 'center' },
-  team: { flexDirection: 'row', alignItems: 'center', backgroundColor: Brand.softMint, borderColor: '#D5F0E9' },
-  avatarStack: { flexDirection: 'row', marginRight: 14 },
-  stackItem: { borderWidth: 2, borderColor: '#E8F8F4', borderRadius: 21 },
-  teamTitle: { fontSize: 15, fontWeight: '800' },
-  teamSub: { fontSize: 12, marginTop: 4 },
-  member: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  copy: { flex: 1, marginLeft: 13 },
-  name: { fontSize: 15, fontWeight: '800' },
-  role: { fontSize: 11, fontWeight: '800', marginTop: 4 },
-  responsibility: { fontSize: 12, marginTop: 3 },
-});
+function MemberFormModal({ visible, editing, form, saving, error, onChange, onClose, onSave, onDelete }: { visible: boolean; editing: boolean; form: MemberForm; saving: boolean; error: string | null; onChange: (form: MemberForm) => void; onClose: () => void; onSave: () => void; onDelete: () => void }) { const colors = useAppColors(); return <Modal animationType="slide" transparent visible={visible} onRequestClose={onClose}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}><View style={[styles.modal, { backgroundColor: colors.backgroundElement }]}><View style={styles.modalHeader}><View><Text style={[styles.eyebrow, { color: Brand.primary }]}>{editing ? 'EDIT MEMBER' : 'NEW MEMBER'}</Text><Text style={[styles.modalTitle, { color: colors.text }]}>{editing ? 'Update member' : 'Add member'}</Text></View><Pressable accessibilityLabel="Close member form" accessibilityRole="button" disabled={saving} onPress={onClose} style={styles.close}><Ionicons name="close" size={21} color={colors.textSecondary} /></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.formContent}><Text style={[styles.label, { color: colors.text }]}>Full name *</Text><TextInput accessibilityLabel="Member full name" autoCapitalize="words" editable={!saving} maxLength={100} onChangeText={(name) => onChange({ ...form, name })} placeholder="e.g. Avery Santos" placeholderTextColor="#9AA3BA" style={[styles.input, { color: colors.text, borderColor: Brand.border }]} value={form.name} /><Text style={[styles.label, { color: colors.text }]}>Role or position <Text style={{ color: colors.textSecondary }}>(optional)</Text></Text><TextInput accessibilityLabel="Member role" editable={!saving} maxLength={80} onChangeText={(role) => onChange({ ...form, role })} placeholder="e.g. Project lead" placeholderTextColor="#9AA3BA" style={[styles.input, { color: colors.text, borderColor: Brand.border }]} value={form.role} /><Text style={[styles.label, { color: colors.text }]}>Responsibilities <Text style={{ color: colors.textSecondary }}>(optional)</Text></Text><TextInput accessibilityLabel="Member responsibilities" editable={!saving} maxLength={180} multiline onChangeText={(responsibility) => onChange({ ...form, responsibility })} placeholder="e.g. Coordinate research activities" placeholderTextColor="#9AA3BA" style={[styles.input, styles.multiline, { color: colors.text, borderColor: Brand.border }]} value={form.responsibility} />{error && <Text accessibilityRole="alert" style={styles.formError}>{error}</Text>}<View style={styles.actions}><Pressable accessibilityRole="button" disabled={saving} onPress={onClose} style={[styles.cancel, saving && styles.disabled]}><Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancel</Text></Pressable><Pressable accessibilityRole="button" disabled={saving} onPress={onSave} style={[styles.save, saving && styles.disabled]}><Text style={styles.saveText}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Add member'}</Text></Pressable></View>{editing && <Pressable accessibilityRole="button" disabled={saving} onPress={onDelete} style={[styles.delete, saving && styles.disabled]}><Ionicons name="trash-outline" size={16} color={Brand.coral} /><Text style={styles.deleteText}>Delete member</Text></Pressable>}</ScrollView></View></KeyboardAvoidingView></Modal>; }
+
+const styles = StyleSheet.create({ add: { width: 40, height: 40, borderRadius: 14, backgroundColor: Brand.primary, alignItems: 'center', justifyContent: 'center' }, disabled: { opacity: 0.55 }, feedback: { color: Brand.mint, fontSize: 12, fontWeight: '700', marginBottom: 10 }, team: { flexDirection: 'row', alignItems: 'center', backgroundColor: Brand.softMint, borderColor: '#D5F0E9' }, avatarStack: { flexDirection: 'row', marginRight: 14 }, stackItem: { borderWidth: 2, borderColor: '#E8F8F4', borderRadius: 21 }, teamTitle: { fontSize: 15, fontWeight: '800' }, teamSub: { fontSize: 12, marginTop: 4 }, member: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 }, copy: { flex: 1, marginLeft: 13 }, name: { fontSize: 15, fontWeight: '800' }, role: { fontSize: 11, fontWeight: '800', marginTop: 4 }, responsibility: { fontSize: 12, marginTop: 3 }, edit: { padding: 8 }, overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(23, 33, 58, 0.42)' }, modal: { borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '86%', paddingHorizontal: 20, paddingTop: 18 }, modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }, eyebrow: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, modalTitle: { fontSize: 23, fontWeight: '900', marginTop: 5 }, close: { padding: 5 }, formContent: { paddingBottom: 26 }, label: { fontSize: 13, fontWeight: '800', marginTop: 16, marginBottom: 7 }, input: { borderWidth: 1, borderRadius: 13, fontSize: 14, minHeight: 46, paddingHorizontal: 13, paddingVertical: 10 }, multiline: { minHeight: 80, textAlignVertical: 'top' }, formError: { color: Brand.coral, fontSize: 12, fontWeight: '700', lineHeight: 18, marginTop: 15 }, actions: { flexDirection: 'row', gap: 10, marginTop: 20 }, cancel: { alignItems: 'center', borderRadius: 13, borderWidth: 1, borderColor: Brand.border, flex: 1, justifyContent: 'center', minHeight: 48 }, cancelText: { fontSize: 13, fontWeight: '800' }, save: { alignItems: 'center', backgroundColor: Brand.primary, borderRadius: 13, flex: 1.5, justifyContent: 'center', minHeight: 48 }, saveText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' }, delete: { alignItems: 'center', flexDirection: 'row', gap: 7, justifyContent: 'center', marginTop: 17, minHeight: 44 }, deleteText: { color: Brand.coral, fontSize: 13, fontWeight: '800' } });
