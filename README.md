@@ -1,58 +1,105 @@
-# Welcome to your Expo app 👋
+# ThesisMate
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+ThesisMate is a mobile app for thesis and capstone groups. It keeps a group's stages, tasks, materials, budget and members in one place, and stores everything on the device so it works without an internet connection or an account.
 
-## Get started
+Built with [Expo](https://expo.dev) (SDK 58), React Native and Expo Router, with data stored in SQLite through `expo-sqlite`.
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+| Tab | What it does |
+| --- | --- |
+| **Dashboard** | Project overview: overall completion, upcoming tasks, team and budget summary. |
+| **Stages** | The thesis roadmap (Planning → Research → Documentation → Design & Development → Testing → Finalization). Each stage's progress and status come from the tasks assigned to it. |
+| **Tasks** | Create, edit and delete tasks. Each task has a stage, an assignee, a due date, a status (to do, in progress, done) and a priority (low, medium, high). The list can be filtered by status. |
+| **Materials** | A shopping checklist of project supplies with quantity, unit and unit cost. Tick items off as they are purchased. |
+| **Finances** | Record member contributions and project expenses (optionally linked to a material). Shows totals and the remaining balance in pesos (₱). |
+| **Members** | Add, edit and remove group members with their role and responsibility. Deleting a member unassigns their tasks; it does not delete them. |
 
-2. Start the app
+On first launch the app creates a sample project ("Smart Campus Companion") with four members, six stages, and some tasks, materials and finance records, so every screen has data to show.
 
-   ```bash
-   npx expo start
-   ```
+## Getting started
 
-In the output, you'll find options to open the app in a
+### Prerequisites
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- [Node.js](https://nodejs.org/) LTS
+- One of:
+  - [Expo Go](https://expo.dev/go) on an Android or iOS phone, or
+  - an [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/) or [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### Install and run
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Then scan the QR code with Expo Go, or press `a` (Android) or `i` (iOS) in the terminal to open an emulator.
 
-### Other setup steps
+### Scripts
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Start the Expo dev server |
+| `npm run android` | Start and open on Android |
+| `npm run ios` | Start and open on iOS |
+| `npm run lint` | Run ESLint (`expo lint`) |
+| `npx tsc --noEmit` | Type-check the project |
 
-## Learn more
+> **Warning:** `npm run reset-project` comes from the Expo starter template. It moves `src/app` into an `example` folder and leaves a blank app. Don't run it on this project.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Project structure
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```
+src/
+├── app/                      # Screens (Expo Router: one file per route)
+│   ├── _layout.tsx           # Root layout: theme, database provider, tab bar
+│   ├── index.tsx             # Dashboard
+│   ├── stages.tsx
+│   ├── tasks.tsx
+│   ├── materials.tsx
+│   ├── finances.tsx
+│   └── members.tsx
+├── components/
+│   ├── app-tabs.tsx          # Native bottom tab navigator
+│   └── thesismate/
+│       ├── database-provider.tsx  # Opens the database and shares it with screens
+│       └── ui.tsx                 # Shared UI: Screen, Header, Card, ProgressBar, etc.
+├── db/
+│   ├── database.ts           # Opens thesismate.db, runs migrations, seeds first run
+│   ├── migrations.ts         # Versioned schema migrations
+│   ├── queries.ts            # All reads, writes and formatting helpers
+│   ├── seed.ts               # Sample data inserted on first launch
+│   └── types.ts              # Row types for each table
+├── hooks/
+│   └── use-project-data.ts   # Loads project data for screens and refreshes it
+└── constants/
+    ├── theme.ts              # Colors and brand palette (light and dark)
+    └── thesismate-data.ts    # Source data for the seed
+```
 
-## Join the community
+## Data storage
 
-Join our community of developers creating universal apps.
+All data lives in a local SQLite database, `thesismate.db`, on the device. Nothing is synced to a server. Uninstalling the app (or clearing its data) deletes the database.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+**Tables:** `projects`, `members`, `stages`, `tasks`, `materials`, `contributions`, `expenses`, plus `app_meta` for internal flags.
 
-# ThesisMate
+How the database is set up:
+
+- **One project per install.** The app expects exactly one row in `projects` and stops with an error message if it finds anything else, without changing existing data.
+- **Migrations.** The schema version is tracked with SQLite's `PRAGMA user_version` (currently version 3). Migrations in [src/db/migrations.ts](src/db/migrations.ts) run in order inside transactions when the app starts.
+- **Integrity.** Foreign keys are enabled. `CHECK` constraints validate task status and priority and keep amounts positive. Triggers stop a task or expense from pointing at a stage, member or material from a different project.
+- **Money** is stored as integer centavos (`*_cents` columns) to avoid floating-point rounding errors.
+
+To change the schema, add a new `if (currentVersion < N)` step to `migrateDatabase` and bump `CURRENT_SCHEMA_VERSION`. Don't edit an earlier migration, because existing installs have already run it.
+
+## Tech stack
+
+- Expo SDK 58, React Native 0.88, React 19
+- Expo Router with native tabs (typed routes enabled)
+- `expo-sqlite` for local storage
+- React Compiler enabled (`experiments.reactCompiler` in `app.json`)
+- TypeScript, ESLint (`eslint-config-expo`)
+
+## License
+
+MIT. See [LICENSE](LICENSE).
